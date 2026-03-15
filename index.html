@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAGE//FAULT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="crt-overlay" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <!-- TOP PHASE BAR -->
+  <div class="phase-bar" id="phase-bar">
+    <div class="phase-item active" data-phase="foundations" onclick="scrollToSection('virtual-memory')">
+      <span class="phase-dot"></span><span class="phase-label">FOUNDATIONS</span>
+    </div>
+    <div class="phase-track"><div class="phase-fill" id="pf-fill-1"></div></div>
+    <div class="phase-item" data-phase="concepts" onclick="scrollToSection('page-fault-cycle')">
+      <span class="phase-dot"></span><span class="phase-label">CONCEPTS</span>
+    </div>
+    <div class="phase-track"><div class="phase-fill" id="pf-fill-2"></div></div>
+    <div class="phase-item" data-phase="algorithms" onclick="scrollToSection('hypothesis')">
+      <span class="phase-dot"></span><span class="phase-label">ALGORITHMS</span>
+    </div>
+    <div class="phase-track"><div class="phase-fill" id="pf-fill-3"></div></div>
+    <div class="phase-item" data-phase="simulator" onclick="scrollToSection('simulator')">
+      <span class="phase-dot"></span><span class="phase-label">SIMULATOR</span>
+    </div>
+  </div>
+
+  <!-- SIDE NAV -->
+  <nav class="side-nav" id="side-nav">
+    <div class="snav-group">
+      <div class="snav-divider">FOUNDATIONS</div>
+      <div class="snav-dot active" data-section="virtual-memory" onclick="scrollToSection('virtual-memory')" title="Virtual Memory"></div>
+      <div class="snav-dot" data-section="pages-frames" onclick="scrollToSection('pages-frames')" title="Pages & Frames"></div>
+      <div class="snav-dot" data-section="page-fault-cycle" onclick="scrollToSection('page-fault-cycle')" title="Fault Cycle"></div>
+    </div>
+    <div class="snav-group mt-4">
+      <div class="snav-divider">ALGORITHMS</div>
+      <div class="snav-dot" data-section="hypothesis" onclick="scrollToSection('hypothesis')" title="Hypothesis"></div>
+      <div class="snav-dot" data-section="fifo" onclick="scrollToSection('fifo')" title="FIFO"></div>
+      <div class="snav-dot" data-section="lru" onclick="scrollToSection('lru')" title="LRU"></div>
+      <div class="snav-dot" data-section="opt" onclick="scrollToSection('opt')" title="Optimal"></div>
+    </div>
+    <div class="snav-group mt-4">
+      <div class="snav-divider">END</div>
+      <div class="snav-dot" data-section="synthesis" onclick="scrollToSection('synthesis')" title="Synthesis"></div>
+      <div class="snav-dot" data-section="simulator" onclick="scrollToSection('simulator')" title="Simulator"></div>
+    </div>
+  </nav>
+
+  <!-- ═══ HERO ═══ -->
+  <section id="hero" class="hero-section">
+    <div class="glitch-grid" aria-hidden="true"></div>
+    <div class="hero-content" id="hero-content">
+      <div class="hero-status">
+        <span class="blink-dot"></span>
+        <span class="hero-status-text">OS_KERNEL › MEMORY_MANAGER › PAGE_REPLACEMENT</span>
+      </div>
+      <h1 class="hero-title">PAGE<span class="hero-slash">//</span>FAULT</h1>
+      <p class="hero-sub">Watch memory work. Understand why pages get replaced.</p>
+      <div class="hero-terminal">
+        <span class="t-prompt">$</span>
+        <span class="t-cmd" id="hero-cmd"></span>
+        <span class="t-cursor">█</span>
+      </div>
+      <div class="hero-btns">
+        <button class="btn-primary" onclick="scrollToSection('virtual-memory')">▶ START</button>
+        <button class="btn-ghost" onclick="scrollToSection('simulator')">⤷ SIMULATOR</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 01 VIRTUAL MEMORY ═══ -->
+  <section id="virtual-memory" class="page-section">
+    <div class="section-eyebrow">MODULE 01</div>
+    <h2 class="section-title">VIRTUAL MEMORY</h2>
+    <p class="section-lead">A process thinks it owns all of RAM. It doesn't. Watch what actually happens.</p>
+
+    <!-- THE VISUALIZATION IS THE LESSON -->
+    <div class="viz-card" id="vm-live-viz">
+      <div class="viz-label">LIVE — Watch a process access memory</div>
+
+      <div class="vm-live-stage">
+        <!-- Process -->
+        <div class="vml-col">
+          <div class="vml-title">PROCESS</div>
+          <div class="vml-process-box" id="vml-process">
+            <div class="vml-proc-label">prog.exe</div>
+            <div class="vml-proc-req" id="vml-req">wants<br><span class="vml-page-num" id="vml-req-page">—</span></div>
+          </div>
+        </div>
+
+        <!-- Virtual Address Space -->
+        <div class="vml-col">
+          <div class="vml-title">VIRTUAL SPACE</div>
+          <div class="vml-vas" id="vml-vas">
+            <div class="vml-page" data-pg="0" id="vml-pg-0">pg 0</div>
+            <div class="vml-page" data-pg="1" id="vml-pg-1">pg 1</div>
+            <div class="vml-page" data-pg="2" id="vml-pg-2">pg 2</div>
+            <div class="vml-page" data-pg="3" id="vml-pg-3">pg 3</div>
+            <div class="vml-page" data-pg="4" id="vml-pg-4">pg 4</div>
+          </div>
+          <div class="vml-note">process sees 5 pages</div>
+        </div>
+
+        <!-- RAM -->
+        <div class="vml-col">
+          <div class="vml-title">PHYSICAL RAM</div>
+          <div class="vml-ram" id="vml-ram">
+            <div class="vml-frame" data-fr="0" id="vml-fr-0"><span class="fr-label">F0</span><span class="fr-content" id="vml-fr-0-c">—</span></div>
+            <div class="vml-frame" data-fr="1" id="vml-fr-1"><span class="fr-label">F1</span><span class="fr-content" id="vml-fr-1-c">—</span></div>
+            <div class="vml-frame" data-fr="2" id="vml-fr-2"><span class="fr-label">F2</span><span class="fr-content" id="vml-fr-2-c">—</span></div>
+          </div>
+          <div class="vml-note">only 3 frames!</div>
+        </div>
+
+        <!-- Disk -->
+        <div class="vml-col">
+          <div class="vml-title">DISK</div>
+          <div class="vml-disk" id="vml-disk">
+            <div class="vml-disk-item" id="vml-disk-icon">⬡</div>
+            <div class="vml-disk-label">swap space</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Status bar -->
+      <div class="vml-status-bar">
+        <div class="vml-status-msg" id="vml-status">Press PLAY to watch a process access pages one by one.</div>
+        <div class="vml-counters">
+          <span class="vml-counter hit-counter">HITS: <strong id="vml-hits">0</strong></span>
+          <span class="vml-counter fault-counter">FAULTS: <strong id="vml-faults">0</strong></span>
+        </div>
+      </div>
+
+      <div class="viz-controls">
+        <button class="btn-play" id="vm-play-btn" onclick="vmLiveDemo.play()">▶ PLAY</button>
+        <button class="btn-step-sm" onclick="vmLiveDemo.step()">STEP ▶</button>
+        <button class="btn-reset-sm" onclick="vmLiveDemo.reset()">↺</button>
+      </div>
+    </div>
+
+    <!-- One sentence of consequence -->
+    <div class="consequence-line">
+      When RAM is full and a new page is needed, the OS must <strong>evict</strong> a page. <em>Which one?</em> That's page replacement.
+    </div>
+
+    <div class="section-nav">
+      <button class="btn-next" onclick="scrollToSection('pages-frames')">NEXT: HOW ADDRESSES WORK →</button>
+    </div>
+  </section>
+
+  <!-- ═══ 02 PAGES & FRAMES ═══ -->
+  <section id="pages-frames" class="page-section">
+    <div class="section-eyebrow">MODULE 02</div>
+    <h2 class="section-title">PAGES &amp; FRAMES</h2>
+    <p class="section-lead">A logical address splits in two. Watch it travel through the page table.</p>
+
+    <!-- Animated address translation — the animation IS the lesson -->
+    <div class="viz-card" id="addr-anim-card">
+      <div class="viz-label">ANIMATED — Address Translation</div>
+
+      <div class="addr-anim-stage" id="addr-stage">
+
+        <!-- Step 1: Full address -->
+        <div class="addr-anim-row" id="aa-row-1">
+          <div class="aa-label">CPU generates address</div>
+          <div class="aa-addr-full" id="aa-full">
+            <div class="aa-bit-group aa-page-bits" id="aa-page-bits">
+              <span>0</span><span>0</span><span>1</span><span>1</span>
+              <div class="aa-bit-label text-amber">page (p)</div>
+            </div>
+            <div class="aa-separator">|</div>
+            <div class="aa-bit-group aa-offset-bits" id="aa-offset-bits">
+              <span>0</span><span>1</span><span>0</span><span>1</span><span>1</span><span>0</span><span>1</span><span>0</span>
+              <div class="aa-bit-label text-cyan">offset (d)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Page number extracted, walks to table -->
+        <div class="addr-anim-row" id="aa-row-2">
+          <div class="aa-label">page number walks to table</div>
+          <div class="aa-pt-lookup">
+            <div class="aa-pt-box" id="aa-pt-box">
+              <div class="aa-pt-title">PAGE TABLE</div>
+              <div class="aa-pt-entry" data-p="0"><span>p=0</span><span class="text-cyan">→ f=5 ✓</span></div>
+              <div class="aa-pt-entry" data-p="1"><span>p=1</span><span class="text-cyan">→ f=2 ✓</span></div>
+              <div class="aa-pt-entry aa-pt-active" data-p="3" id="aa-pt-hit"><span class="text-amber">p=3</span><span class="text-cyan">→ f=7 ✓</span></div>
+              <div class="aa-pt-entry" data-p="2"><span>p=2</span><span class="text-fault">→ — ✗</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: Frame number comes back, physical address assembled -->
+        <div class="addr-anim-row" id="aa-row-3">
+          <div class="aa-label">physical address assembled</div>
+          <div class="aa-addr-full" id="aa-phys">
+            <div class="aa-bit-group aa-frame-bits" id="aa-frame-bits">
+              <span>0</span><span>1</span><span>1</span><span>1</span>
+              <div class="aa-bit-label text-cyan">frame (f=7)</div>
+            </div>
+            <div class="aa-separator">|</div>
+            <div class="aa-bit-group aa-offset-bits2" id="aa-offset-bits2">
+              <span>0</span><span>1</span><span>0</span><span>1</span><span>1</span><span>0</span><span>1</span><span>0</span>
+              <div class="aa-bit-label text-cyan">offset unchanged</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="aa-insight" id="aa-insight">The offset never changes. Only the page number gets swapped for a frame number.</div>
+
+      <div class="viz-controls">
+        <button class="btn-play" id="aa-play-btn" onclick="addrAnim.play()">▶ ANIMATE</button>
+        <button class="btn-reset-sm" onclick="addrAnim.reset()">↺</button>
+      </div>
+    </div>
+
+    <!-- Pill definitions — minimal, visual -->
+    <div class="pill-row" id="pill-row">
+      <div class="concept-pill pill-amber">
+        <span class="pill-key">PAGE</span>
+        <span class="pill-val">virtual block · 4 KB · lives in process space</span>
+      </div>
+      <div class="concept-pill pill-cyan">
+        <span class="pill-key">FRAME</span>
+        <span class="pill-val">physical RAM slot · same size · real hardware</span>
+      </div>
+      <div class="concept-pill pill-opt">
+        <span class="pill-key">PAGE TABLE</span>
+        <span class="pill-val">OS map: p → f · one valid bit per entry</span>
+      </div>
+    </div>
+
+    <div class="section-nav">
+      <button class="btn-next" onclick="scrollToSection('page-fault-cycle')">NEXT: THE FAULT CYCLE →</button>
+    </div>
+  </section>
+
+  <!-- ═══ 03 PAGE FAULT CYCLE ═══ -->
+  <section id="page-fault-cycle" class="page-section">
+    <div class="section-eyebrow">MODULE 03</div>
+    <h2 class="section-title">PAGE FAULT CYCLE</h2>
+    <p class="section-lead">A page isn't in RAM. Six things happen. Step through them.</p>
+
+    <div class="viz-card" id="pfc-card">
+      <div class="viz-label">STEP-THROUGH — 6-Step Fault Handling</div>
+
+      <div class="pfc-controls">
+        <button class="btn-step-sm" onclick="pfcDemo.prev()">◀</button>
+        <div class="pfc-step-pills" id="pfc-pills">
+          <div class="pfc-pill" data-step="1">① ref</div>
+          <div class="pfc-pill" data-step="2">② trap</div>
+          <div class="pfc-pill" data-step="3">③ find</div>
+          <div class="pfc-pill" data-step="4">④ load</div>
+          <div class="pfc-pill" data-step="5">⑤ update</div>
+          <div class="pfc-pill" data-step="6">⑥ restart</div>
+        </div>
+        <button class="btn-step-sm" onclick="pfcDemo.next()">▶</button>
+        <button class="btn-reset-sm" onclick="pfcDemo.reset()">↺</button>
+      </div>
+
+      <!-- Four actors in a row -->
+      <div class="pfc-actors" id="pfc-actors">
+
+        <div class="pfc-actor-wrap">
+          <div class="pfc-actor" id="pf-process" data-actor="process">
+            <div class="pfc-actor-icon">⬛</div>
+            <div class="pfc-actor-name">PROCESS</div>
+            <div class="pfc-actor-state" id="pf-process-state">running</div>
+          </div>
+        </div>
+
+        <div class="pfc-flow-arrow" id="pf-arrow-1">→</div>
+
+        <div class="pfc-actor-wrap">
+          <div class="pfc-actor" id="pf-os" data-actor="os">
+            <div class="pfc-actor-icon">🖥</div>
+            <div class="pfc-actor-name">OS + PAGE TABLE</div>
+            <div class="pfc-pt-mini">
+              <div class="pfc-pt-mini-row"><span>p=0</span><span class="text-cyan">f=2 ✓</span></div>
+              <div class="pfc-pt-mini-row pfc-pt-fault-row" id="pf-pt-m-row"><span class="text-amber">p=M</span><span id="pf-pt-m-val" class="text-fault">✗</span></div>
+              <div class="pfc-pt-mini-row"><span>p=2</span><span class="text-cyan">f=5 ✓</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pfc-flow-arrow" id="pf-arrow-2">→</div>
+
+        <div class="pfc-actor-wrap">
+          <div class="pfc-actor" id="pf-ram" data-actor="ram">
+            <div class="pfc-actor-icon">▦</div>
+            <div class="pfc-actor-name">PHYSICAL RAM</div>
+            <div class="pfc-ram-mini">
+              <div class="pfc-ram-row">F0 · p0</div>
+              <div class="pfc-ram-row">F1 · p2</div>
+              <div class="pfc-ram-row pfc-free-row" id="pf-free-row">F2 · <span id="pf-free-content">FREE</span></div>
+              <div class="pfc-ram-row">F3 · p1</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pfc-flow-arrow" id="pf-arrow-3">→</div>
+
+        <div class="pfc-actor-wrap">
+          <div class="pfc-actor" id="pf-disk" data-actor="disk">
+            <div class="pfc-actor-icon">⬡</div>
+            <div class="pfc-actor-name">DISK</div>
+            <div class="pfc-disk-mini">
+              <div class="pfc-disk-row active-disk-row" id="pf-disk-m">page M</div>
+              <div class="pfc-disk-row">page X</div>
+              <div class="pfc-disk-row">page Y</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Description -->
+      <div class="pfc-desc" id="pfc-desc">
+        <span class="pfc-desc-n" id="pfc-desc-n">—</span>
+        <span class="pfc-desc-t" id="pfc-desc-t">Press ▶ to step through the fault handling cycle.</span>
+      </div>
+    </div>
+
+    <!-- TRANSITION CARD -->
+    <div class="transition-card" id="tc-to-algos">
+      <div class="tc-learned">You now know: virtual memory, address translation, and what happens during a fault.</div>
+      <div class="tc-arrow">↓</div>
+      <div class="tc-next">Now: three different answers to the question — <em>which page gets evicted?</em></div>
+    </div>
+
+    <div class="section-nav">
+      <button class="btn-next" onclick="scrollToSection('hypothesis')">NEXT: THINK FIRST →</button>
+    </div>
+  </section>
+
+  <!-- ═══ HYPOTHESIS CARD ═══ -->
+  <section id="hypothesis" class="page-section hyp-section">
+    <div class="hyp-card" id="hyp-card">
+      <div class="hyp-eyebrow">BEFORE THE ALGORITHMS</div>
+      <div class="hyp-question">RAM has 3 frames. These pages are loaded:</div>
+
+      <div class="hyp-frames-display">
+        <div class="hyp-frame hf-amber">
+          <span class="hf-label">F0</span>
+          <span class="hf-val">7</span>
+          <span class="hf-age">loaded first</span>
+        </div>
+        <div class="hyp-frame hf-cyan">
+          <span class="hf-label">F1</span>
+          <span class="hf-val">0</span>
+          <span class="hf-age">loaded second</span>
+        </div>
+        <div class="hyp-frame hf-opt">
+          <span class="hf-label">F2</span>
+          <span class="hf-val">1</span>
+          <span class="hf-age">loaded last · used just now</span>
+        </div>
+      </div>
+
+      <div class="hyp-new-request">
+        <span class="hyp-req-label">NEW REQUEST:</span>
+        <span class="hyp-req-page">Page 2</span>
+      </div>
+
+      <div class="hyp-ask">Which page would <em>you</em> remove?</div>
+
+      <div class="hyp-choices">
+        <button class="hyp-btn" onclick="hypChoose(7)" data-page="7">
+          <span class="hyp-btn-page">7</span>
+          <span class="hyp-btn-reason">oldest in memory</span>
+        </button>
+        <button class="hyp-btn" onclick="hypChoose(0)" data-page="0">
+          <span class="hyp-btn-page">0</span>
+          <span class="hyp-btn-reason">not used recently</span>
+        </button>
+        <button class="hyp-btn" onclick="hypChoose(1)" data-page="1">
+          <span class="hyp-btn-page">1</span>
+          <span class="hyp-btn-reason">just used</span>
+        </button>
+      </div>
+
+      <div class="hyp-reveal" id="hyp-reveal"></div>
+    </div>
+
+    <div class="section-nav" style="justify-content:center">
+      <button class="btn-next" onclick="scrollToSection('fifo')">SEE THE ALGORITHMS →</button>
+    </div>
+  </section>
+
+  <!-- ═══ 04 FIFO ═══ -->
+  <section id="fifo" class="page-section">
+    <div class="section-eyebrow">MODULE 04</div>
+    <h2 class="section-title">FIFO</h2>
+    <p class="section-lead">FIFO's answer: remove the page that arrived <em>first</em>. No questions asked.</p>
+
+    <!-- Motivation micro-animation -->
+    <div class="micro-anim-card" id="fifo-micro">
+      <div class="viz-label">THE RULE</div>
+      <div class="micro-queue-wrap">
+        <div class="mq-label">arrival order →</div>
+        <div class="micro-queue" id="fifo-mq">
+          <div class="mq-page mq-oldest" id="mq-p0">pg 7<br><span class="mq-age">oldest</span></div>
+          <div class="mq-page" id="mq-p1">pg 0</div>
+          <div class="mq-page" id="mq-p2">pg 1<br><span class="mq-age">newest</span></div>
+        </div>
+        <div class="mq-new-label" id="mq-new-label">+ pg 2 incoming</div>
+      </div>
+      <div class="mq-result" id="mq-result"></div>
+      <button class="btn-play btn-sm-play" onclick="fifoMicro.play()" id="fifo-micro-btn">▶ WATCH EVICTION</button>
+    </div>
+
+    <!-- Main step-through -->
+    <div class="viz-card" id="fifo-demo">
+      <div class="viz-label">STEP-THROUGH — FIFO <span class="dim-label">3 frames · 7 0 1 2 0 3 0 4 2 3 0 3 2</span></div>
+      <div class="stepper-controls">
+        <button class="btn-step-sm" onclick="fifoDemo.prev()">◀</button>
+        <span class="step-ctr" id="fifo-step-counter">0 / 13</span>
+        <button class="btn-step-sm" onclick="fifoDemo.next()">▶</button>
+        <button class="btn-reset-sm" onclick="fifoDemo.reset()">↺</button>
+        <button class="btn-auto" id="fifo-auto-btn" onclick="fifoDemo.toggleAuto()">AUTO</button>
+      </div>
+      <div class="tb-wrap">
+        <div class="tb-ref-row"><div class="tb-lbl">Ref</div><div id="fifo-tb-ref" class="tb-cells"></div></div>
+        <div id="fifo-tb-frames" class="tb-frame-rows"></div>
+        <div class="tb-ref-row"><div class="tb-lbl">F/H</div><div id="fifo-tb-status" class="tb-cells"></div></div>
+      </div>
+      <div class="demo-stats-row">
+        <span>FAULTS <strong class="text-fault" id="fifo-fault-count">0</strong></span>
+        <span>HITS <strong class="text-cyan" id="fifo-hit-count">0</strong></span>
+        <span>HIT RATIO <strong class="text-amber" id="fifo-hit-ratio">—</strong></span>
+      </div>
+    </div>
+
+    <!-- Insight card — replaces bullet lists -->
+    <div class="insight-card" id="fifo-insight">
+      <div class="ic-row ic-pro">
+        <span class="ic-icon">✓</span>
+        <div class="ic-text">Zero overhead — just a queue. Trivial to implement.</div>
+      </div>
+      <div class="ic-row ic-con">
+        <span class="ic-icon">✗</span>
+        <div class="ic-text">Evicts by age, not usefulness. A heavily-used page loaded first gets kicked over a useless one loaded recently.</div>
+      </div>
+      <div class="ic-anomaly">
+        <div class="ic-anom-title">⚠ BELADY'S ANOMALY</div>
+        <div class="ic-anom-viz">
+          <div class="ia-bar-row">
+            <span class="ia-frames">3 frames</span>
+            <div class="ia-track"><div class="ia-fill" data-target="72">9 faults</div></div>
+          </div>
+          <div class="ia-bar-row">
+            <span class="ia-frames">4 frames</span>
+            <div class="ia-track"><div class="ia-fill ia-worse" data-target="80">10 faults ↑</div></div>
+          </div>
+        </div>
+        <div class="ia-note">More frames → more faults. FIFO is the only algorithm where this happens.</div>
+      </div>
+    </div>
+
+    <div class="section-nav">
+      <button class="btn-next" onclick="scrollToSection('lru')">NEXT: LRU →</button>
+    </div>
+  </section>
+
+  <!-- ═══ 05 LRU ═══ -->
+  <section id="lru" class="page-section">
+    <div class="section-eyebrow">MODULE 05</div>
+    <h2 class="section-title">LRU</h2>
+    <p class="section-lead">LRU's answer: remove the page that hasn't been used the <em>longest</em>.</p>
+
+    <!-- Motivation micro-animation -->
+    <div class="micro-anim-card" id="lru-micro">
+      <div class="viz-label">THE RULE — Recency Tracking</div>
+      <div class="lru-recency-wrap" id="lru-rec-wrap">
+        <div class="lru-rec-bar">
+          <div class="lru-rec-item lru-cold" id="lru-r0">pg 0<br><span class="lru-time">t=1</span><span class="lru-tag">LRU — evict</span></div>
+          <div class="lru-rec-item lru-warm" id="lru-r1">pg 1<br><span class="lru-time">t=3</span></div>
+          <div class="lru-rec-item lru-hot" id="lru-r2">pg 7<br><span class="lru-time">t=5</span><span class="lru-tag lru-mru-tag">MRU</span></div>
+        </div>
+        <div class="lru-timeline">← least recently used · · · most recently used →</div>
+      </div>
+      <button class="btn-play btn-sm-play" onclick="lruMicro.play()" id="lru-micro-btn">▶ WATCH EVICTION</button>
+      <div class="lru-micro-result" id="lru-micro-result"></div>
+    </div>
+
+    <div class="viz-card" id="lru-demo">
+      <div class="viz-label">STEP-THROUGH — LRU <span class="dim-label">3 frames · 7 0 1 2 0 3 0 4 2 3 0 3 2</span></div>
+      <div class="stepper-controls">
+        <button class="btn-step-sm" onclick="lruDemo.prev()">◀</button>
+        <span class="step-ctr" id="lru-step-counter">0 / 13</span>
+        <button class="btn-step-sm" onclick="lruDemo.next()">▶</button>
+        <button class="btn-reset-sm" onclick="lruDemo.reset()">↺</button>
+        <button class="btn-auto" id="lru-auto-btn" onclick="lruDemo.toggleAuto()">AUTO</button>
+      </div>
+      <div class="tb-wrap">
+        <div class="tb-ref-row"><div class="tb-lbl">Ref</div><div id="lru-tb-ref" class="tb-cells"></div></div>
+        <div id="lru-tb-frames" class="tb-frame-rows"></div>
+        <div class="tb-ref-row"><div class="tb-lbl">F/H</div><div id="lru-tb-status" class="tb-cells"></div></div>
+      </div>
+      <div class="demo-stats-row">
+        <span>FAULTS <strong class="text-fault" id="lru-fault-count">0</strong></span>
+        <span>HITS <strong class="text-cyan" id="lru-hit-count">0</strong></span>
+        <span>HIT RATIO <strong class="text-amber" id="lru-hit-ratio">—</strong></span>
+      </div>
+    </div>
+
+    <div class="insight-card">
+      <div class="ic-row ic-pro">
+        <span class="ic-icon">✓</span>
+        <div class="ic-text">Exploits temporal locality — recently used pages are likely to be used again.</div>
+      </div>
+      <div class="ic-row ic-pro">
+        <span class="ic-icon">✓</span>
+        <div class="ic-text">No Belady's Anomaly. More frames always means fewer or equal faults.</div>
+      </div>
+      <div class="ic-row ic-con">
+        <span class="ic-icon">✗</span>
+        <div class="ic-text">Needs a counter or stack to track recency. Hardware support required for efficiency.</div>
+      </div>
+    </div>
+
+    <div class="section-nav">
+      <button class="btn-next" onclick="scrollToSection('opt')">NEXT: OPTIMAL →</button>
+    </div>
+  </section>
+
+  <!-- ═══ 06 OPTIMAL ═══ -->
+  <section id="opt" class="page-section">
+    <div class="section-eyebrow">MODULE 06</div>
+    <h2 class="section-title">OPTIMAL</h2>
+    <p class="section-lead">OPT's answer: remove the page that won't be needed for the <em>longest time</em>. Requires the future.</p>
+
+    <!-- Future-looking micro-viz -->
+    <div class="micro-anim-card" id="opt-micro">
+      <div class="viz-label">THE RULE — Look Ahead</div>
+      <div class="opt-future-wrap">
+        <div class="opt-frames-row">
+          <div class="opt-fr-item" id="opt-fr-7">
+            <span class="opt-fr-pg">pg 7</span>
+            <span class="opt-fr-dist" id="opt-dist-7">next use: +4 steps</span>
+          </div>
+          <div class="opt-fr-item" id="opt-fr-0">
+            <span class="opt-fr-pg">pg 0</span>
+            <span class="opt-fr-dist" id="opt-dist-0">next use: +2 steps</span>
+          </div>
+          <div class="opt-fr-item" id="opt-fr-1">
+            <span class="opt-fr-pg">pg 1</span>
+            <span class="opt-fr-dist" id="opt-dist-1">next use: ∞ (never)</span>
+          </div>
+        </div>
+        <div class="opt-verdict" id="opt-verdict">Evict pg 1 — never needed again.</div>
+      </div>
+      <button class="btn-play btn-sm-play" onclick="optMicro.play()" id="opt-micro-btn">▶ WATCH DECISION</button>
+    </div>
+
+    <div class="viz-card" id="opt-demo">
+      <div class="viz-label">STEP-THROUGH — OPTIMAL <span class="dim-label">3 frames · 7 0 1 2 0 3 0 4 2 3 0 3 2</span></div>
+      <div class="stepper-controls">
+        <button class="btn-step-sm" onclick="optDemo.prev()">◀</button>
+        <span class="step-ctr" id="opt-step-counter">0 / 13</span>
+        <button class="btn-step-sm" onclick="optDemo.next()">▶</button>
+        <button class="btn-reset-sm" onclick="optDemo.reset()">↺</button>
+        <button class="btn-auto" id="opt-auto-btn" onclick="optDemo.toggleAuto()">AUTO</button>
+      </div>
+      <div class="tb-wrap">
+        <div class="tb-ref-row"><div class="tb-lbl">Ref</div><div id="opt-tb-ref" class="tb-cells"></div></div>
+        <div id="opt-tb-frames" class="tb-frame-rows"></div>
+        <div class="tb-ref-row"><div class="tb-lbl">F/H</div><div id="opt-tb-status" class="tb-cells"></div></div>
+      </div>
+      <div class="demo-stats-row">
+        <span>FAULTS <strong class="text-fault" id="opt-fault-count">0</strong></span>
+        <span>HITS <strong class="text-cyan" id="opt-hit-count">0</strong></span>
+        <span>HIT RATIO <strong class="text-amber" id="opt-hit-ratio">—</strong></span>
+      </div>
+    </div>
+
+    <div class="insight-card">
+      <div class="ic-row ic-pro">
+        <span class="ic-icon">✓</span>
+        <div class="ic-text">Provably minimum faults. The theoretical best possible.</div>
+      </div>
+      <div class="ic-row ic-con">
+        <span class="ic-icon">✗</span>
+        <div class="ic-text">Requires knowing the future. Impossible to implement in a real OS.</div>
+      </div>
+      <div class="ic-row ic-neutral">
+        <span class="ic-icon">★</span>
+        <div class="ic-text">Used only as a benchmark. Run it alongside FIFO and LRU to see how close practical algorithms get.</div>
+      </div>
+    </div>
+
+    <!-- Comparison table -->
+    <div class="comp-table-card">
+      <div class="viz-label">COMPARISON</div>
+      <table class="comp-tbl">
+        <thead>
+          <tr><th></th><th class="text-amber">FIFO</th><th class="text-cyan">LRU</th><th class="text-opt">OPTIMAL</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Evicts</td><td>oldest loaded</td><td>least recently used</td><td>farthest future use</td></tr>
+          <tr><td>Complexity</td><td class="text-cyan">simple</td><td class="text-amber">moderate</td><td class="text-fault">impossible</td></tr>
+          <tr><td>Belady's Anomaly</td><td class="text-fault">yes ✗</td><td class="text-cyan">no ✓</td><td class="text-cyan">no ✓</td></tr>
+          <tr><td>Practical</td><td class="text-cyan">yes</td><td class="text-cyan">yes</td><td class="text-fault">no</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Synthesis / closing thought -->
+    <div class="synthesis-card" id="synthesis">
+      <div class="syn-title">NO ALGORITHM WINS ALWAYS</div>
+      <div class="syn-body">
+        OPT gives you the ceiling — the minimum faults achievable. LRU gets close by looking backward. FIFO is simple but unreliable. The <em>gap between LRU and OPT</em> on your workload is the actual cost of not knowing the future.
+      </div>
+      <div class="syn-gap-viz">
+        <div class="sgv-row">
+          <span class="sgv-label text-fault">FIFO</span>
+          <div class="sgv-track"><div class="sgv-bar sgv-fifo" id="sgv-fifo"></div><span class="sgv-num" id="sgv-fifo-n">9</span></div>
+        </div>
+        <div class="sgv-row">
+          <span class="sgv-label text-cyan">LRU</span>
+          <div class="sgv-track"><div class="sgv-bar sgv-lru" id="sgv-lru"></div><span class="sgv-num" id="sgv-lru-n">8</span></div>
+        </div>
+        <div class="sgv-row">
+          <span class="sgv-label text-opt">OPTIMAL</span>
+          <div class="sgv-track"><div class="sgv-bar sgv-opt" id="sgv-opt"></div><span class="sgv-num" id="sgv-opt-n">6</span></div>
+        </div>
+        <div class="sgv-note">ref: 7 0 1 2 0 3 0 4 2 3 0 3 2 · 3 frames</div>
+      </div>
+    </div>
+
+    <div class="section-nav">
+      <button class="btn-next" onclick="scrollToSection('simulator')">NEXT: SIMULATOR →</button>
+    </div>
+  </section>
+
+  <!-- ═══ 07 SIMULATOR ═══ -->
+  <section id="simulator" class="page-section">
+    <div class="section-eyebrow">MODULE 07</div>
+    <h2 class="section-title">SIMULATOR</h2>
+    <p class="section-lead">Your reference string. Your frames. All algorithms at once.</p>
+
+    <div class="sim-wrap">
+      <div class="sim-config">
+        <div class="sim-config-title">CONFIG</div>
+        <div class="sim-field">
+          <label>Reference String</label>
+          <input id="sim-ref" class="sim-input" value="7 0 1 2 0 3 0 4 2 3 0 3 2" />
+        </div>
+        <div class="sim-row-controls">
+          <div class="sim-field-sm">
+            <label>Frames</label>
+            <div class="frames-ctrl">
+              <button class="btn-num" onclick="changeFrames(-1)">−</button>
+              <span id="sim-frames-display" class="frames-disp">3</span>
+              <button class="btn-num" onclick="changeFrames(1)">+</button>
+            </div>
+          </div>
+          <div class="sim-field-sm">
+            <label>Algorithms</label>
+            <div class="algo-checks">
+              <label class="acheck"><input type="checkbox" id="cb-fifo" checked /><span class="text-amber">FIFO</span></label>
+              <label class="acheck"><input type="checkbox" id="cb-lru" checked /><span class="text-cyan">LRU</span></label>
+              <label class="acheck"><input type="checkbox" id="cb-opt" checked /><span class="text-opt">OPT</span></label>
+            </div>
+          </div>
+          <div class="sim-field-sm">
+            <label>Speed</label>
+            <div class="spd-ctrl">
+              <input type="range" id="sim-speed" min="100" max="1500" value="400" step="100" class="spd-slider" />
+              <span id="sim-speed-label" class="text-amber" style="font-size:0.7rem">400ms</span>
+            </div>
+          </div>
+        </div>
+        <div class="sim-btns">
+          <button class="btn-primary" id="sim-run-btn" onclick="simRun()">▶ RUN</button>
+          <button class="btn-ghost" onclick="simStep()">STEP</button>
+          <button class="btn-reset-sm" onclick="simReset()">↺</button>
+        </div>
+        <div id="sim-error" class="sim-err hidden"></div>
+      </div>
+
+      <div id="sim-empty" class="sim-empty">
+        <span class="sim-empty-icon">▓▓▓</span>
+        <span class="sim-empty-msg">Run a simulation to see results</span>
+      </div>
+
+      <div id="sim-results" class="sim-results hidden">
+        <div class="sim-algo-block" id="sim-fifo-section">
+          <div class="sab-header"><span class="sab-name text-amber">FIFO</span><span class="sab-tag">First In, First Out</span><span class="sab-badge" id="sim-fifo-badge"></span></div>
+          <div class="sim-tb-wrap">
+            <div class="sim-tb-row"><div class="stb-lbl">Ref</div><div id="sim-fifo-ref" class="sim-tb-cells"></div></div>
+            <div id="sim-fifo-frames-rows" class="sim-tb-frame-rows"></div>
+            <div class="sim-tb-row"><div class="stb-lbl">F/H</div><div id="sim-fifo-status" class="sim-tb-cells"></div></div>
+          </div>
+          <div class="sab-stats" id="sim-fifo-stats"></div>
+        </div>
+        <div class="sim-algo-block" id="sim-lru-section">
+          <div class="sab-header"><span class="sab-name text-cyan">LRU</span><span class="sab-tag">Least Recently Used</span><span class="sab-badge" id="sim-lru-badge"></span></div>
+          <div class="sim-tb-wrap">
+            <div class="sim-tb-row"><div class="stb-lbl">Ref</div><div id="sim-lru-ref" class="sim-tb-cells"></div></div>
+            <div id="sim-lru-frames-rows" class="sim-tb-frame-rows"></div>
+            <div class="sim-tb-row"><div class="stb-lbl">F/H</div><div id="sim-lru-status" class="sim-tb-cells"></div></div>
+          </div>
+          <div class="sab-stats" id="sim-lru-stats"></div>
+        </div>
+        <div class="sim-algo-block" id="sim-opt-section">
+          <div class="sab-header"><span class="sab-name text-opt">OPTIMAL</span><span class="sab-tag">Belady's Algorithm</span><span class="sab-badge" id="sim-opt-badge"></span></div>
+          <div class="sim-tb-wrap">
+            <div class="sim-tb-row"><div class="stb-lbl">Ref</div><div id="sim-opt-ref" class="sim-tb-cells"></div></div>
+            <div id="sim-opt-frames-rows" class="sim-tb-frame-rows"></div>
+            <div class="sim-tb-row"><div class="stb-lbl">F/H</div><div id="sim-opt-status" class="sim-tb-cells"></div></div>
+          </div>
+          <div class="sab-stats" id="sim-opt-stats"></div>
+        </div>
+      </div>
+
+      <div id="sim-winner" class="sim-winner hidden">
+        <div id="sim-winner-inner" class="sim-winner-inner"></div>
+      </div>
+      <div id="sim-chart-area" class="sim-chart hidden">
+        <div class="viz-label">FAULT COUNT</div>
+        <div id="sim-chart-bars" class="sim-bars"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div class="sf-line">PAGE//FAULT &nbsp;▓&nbsp; FIFO · LRU · OPTIMAL &nbsp;▓&nbsp; VIRTUAL MEMORY</div>
+    <div class="sf-sub">← → arrow keys step through demos</div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
